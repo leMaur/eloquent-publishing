@@ -68,7 +68,7 @@
                 "audit": "report"
             },
             "cooldown": {
-                "period": "7 days",
+                "period": "5 days",
                 "ignore": {
                     "lemaur/*": "own vendor namespace (Packagist vendor names are owned)"
                 }
