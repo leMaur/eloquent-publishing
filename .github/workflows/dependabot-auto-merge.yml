@@ -1,15 +1,51 @@
 name: dependabot-auto-merge
-on: pull_request_target
+on: pull_request
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
+  # On pull_request this file is read from the PR's merge commit, so an update
+  # that changes it (e.g. a fetch-metadata bump) would run the new action with
+  # the write token of the merge job, including any `pre:` step. This job holds
+  # no write permission and runs no third-party action: it compares this file
+  # between the PR base and the merge commit, both fixed for this run, and the
+  # merge job is skipped when they differ. Such updates are merged by hand.
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ github.actor == 'dependabot[bot]' }}
+    outputs:
+      unchanged: ${{ steps.compare.outputs.unchanged }}
+    steps:
+      - name: Compare this workflow with the base branch
+        id: compare
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_SHA: ${{ github.sha }}
+          FILE: .github/workflows/dependabot-auto-merge.yml
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$REPO/contents/$FILE?ref=$BASE_SHA" --jq .sha)
+          now=$(gh api "repos/$REPO/contents/$FILE?ref=$RUN_SHA" --jq .sha)
+          if [ -n "$base" ] && [ "$base" = "$now" ]; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::This update changes $FILE; merge it manually after review."
+            echo "unchanged=false" >> "$GITHUB_OUTPUT"
+          fi
+
   dependabot:
+    needs: guard
+    if: ${{ needs.guard.outputs.unchanged == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: ${{ github.actor == 'dependabot[bot]' }}
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
     steps:
       - name: Dependabot metadata
         id: metadata
@@ -21,8 +57,11 @@ jobs:
       #
       # main is protected (signed commits, linear history, PR required) but has
       # NO required status checks, so branch protection alone won't keep an
-      # untested update out. We gate here instead: wait for the test workflow
-      # run on this PR's head SHA to finish, and only merge if it succeeded.
+      # untested update out. We gate here instead: wait until every test
+      # workflow run on this PR's head SHA has finished (push and pull_request
+      # can both run it), and only merge if all of them succeeded. A
+      # pull_request run must be among them: it tests the PR merged with main,
+      # and a passed push run alone could be seen before it is created.
       # Only semver-minor and semver-patch updates are auto-merged; majors
       # require manual review.
       - name: Auto-merge minor/patch updates after tests pass
@@ -36,15 +75,17 @@ jobs:
           set -euo pipefail
           ok=false
           for _ in $(seq 1 40); do
-            run=$(gh run list --repo "$REPO" --workflow run-tests.yml --limit 30 \
-                    --json headSha,status,conclusion \
-                    --jq "[.[] | select(.headSha == \"$HEAD_SHA\")][0] // {}")
-            status=$(printf '%s' "$run" | jq -r '.status // "queued"')
-            if [ "$status" = "completed" ]; then
-              [ "$(printf '%s' "$run" | jq -r '.conclusion')" = "success" ] && ok=true
+            runs=$(gh run list --repo "$REPO" --workflow run-tests.yml --commit "$HEAD_SHA" \
+                     --limit 100 --json status,conclusion,event)
+            total=$(printf '%s' "$runs" | jq 'length')
+            pending=$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed")] | length')
+            pr_runs=$(printf '%s' "$runs" | jq '[.[] | select(.event == "pull_request")] | length')
+            if [ "$pr_runs" -gt 0 ] && [ "$pending" -eq 0 ]; then
+              failed=$(printf '%s' "$runs" | jq '[.[] | select(.conclusion != "success")] | length')
+              [ "$failed" -eq 0 ] && ok=true
               break
             fi
-            echo "waiting for test suite (status=${status})…"
+            echo "waiting for test suite (runs=${total}, pending=${pending})…"
             sleep 30
           done
           if [ "$ok" != "true" ]; then
