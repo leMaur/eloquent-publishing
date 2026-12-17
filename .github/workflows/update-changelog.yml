@@ -1,8 +1,9 @@
 name: "Update Changelog"
 
 # PR-based flow (shared leMaur OSS pattern): direct push to main is blocked by
-# branch protection, so the changelog update is opened as a PR. The squash-merge
-# (by GitHub) is signed, satisfying required_signatures on main. This is the sole
+# branch protection, so the changelog update is opened as a PR. sign-commits
+# makes the commit through the GitHub API, so it is signed and verified as
+# github-actions[bot], as required_signatures on main asks. This is the sole
 # workflow permitted to change the codebase — all other CI checks are read-only.
 on:
   release:
@@ -31,7 +32,7 @@ jobs:
           release-notes: ${{ github.event.release.body }}
 
       - name: Open changelog PR
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v7
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           commit-message: "docs: update CHANGELOG for ${{ github.event.release.tag_name }}"
           title: "docs: update CHANGELOG for ${{ github.event.release.tag_name }}"
@@ -43,3 +44,4 @@ jobs:
           base: main
           delete-branch: true
           add-paths: CHANGELOG.md
+          sign-commits: true
