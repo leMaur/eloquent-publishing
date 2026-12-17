@@ -2,6 +2,20 @@
 
 All notable changes to `eloquent-publishing` will be documented in this file
 
+## 5.0.0 - 2026-12-17
+
+### What's Changed
+
+* docs: update CHANGELOG for 4.0.3 by @github-actions[bot] in https://github.com/leMaur/eloquent-publishing/pull/55
+* chore(deps): bump peter-evans/create-pull-request from 8.1.1 to 8.1.2 by @dependabot[bot] in https://github.com/leMaur/eloquent-publishing/pull/56
+* chore(deps): bump peter-evans/create-pull-request from 8.1.2 to 8.1.3 by @dependabot[bot] in https://github.com/leMaur/eloquent-publishing/pull/57
+* chore(deps): bump stefanzweifel/changelog-updater-action from 1.12.0 to 1.13.3 by @dependabot[bot] in https://github.com/leMaur/eloquent-publishing/pull/58
+* Run Dependabot auto-merge on pull_request by @leMaur in https://github.com/leMaur/eloquent-publishing/pull/60
+* Drop PHP 8.2 support by @leMaur in https://github.com/leMaur/eloquent-publishing/pull/61
+* Drop Laravel 11 support by @leMaur in https://github.com/leMaur/eloquent-publishing/pull/62
+
+**Full Changelog**: https://github.com/leMaur/eloquent-publishing/compare/4.0.3...5.0.0
+
 ## 4.0.3 - 2026-10-21
 
 ### What's Changed
